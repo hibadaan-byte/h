@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpen,
+  Download,
   Layers,
   Lock,
   Menu,
@@ -51,7 +52,42 @@ const TAB_ITEMS: Array<{ key: ProTab; icon: React.ComponentType<{ className?: st
 ];
 
 export const ProSuiteApp: React.FC = () => {
+  const [appRole, setAppRole] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return (window as unknown as { __hanoutActiveRole?: string | null }).__hanoutActiveRole ?? null;
+  });
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const syncRole = (role: string | null) => {
+      setAppRole(role);
+      if (role !== 'Hanout') {
+        setOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    const onRoleEvent = (e: Event) => {
+      const detail = (e as CustomEvent<string | null>).detail ?? null;
+      syncRole(detail);
+    };
+    const w = window as unknown as { __hanoutActiveRole?: string | null };
+    if (w.__hanoutActiveRole !== undefined) {
+      syncRole(w.__hanoutActiveRole);
+    }
+    const onOpenTab = (e: Event) => {
+      const tab = (e as CustomEvent<ProTab>).detail;
+      if (tab && TAB_ITEMS.some((item) => item.key === tab)) {
+        setActiveTab(tab);
+        setOpen(true);
+      }
+    };
+    window.addEventListener('hanout-role-change', onRoleEvent);
+    window.addEventListener('hanout-open-pro-tab', onOpenTab);
+    return () => {
+      window.removeEventListener('hanout-role-change', onRoleEvent);
+      window.removeEventListener('hanout-open-pro-tab', onOpenTab);
+    };
+  }, []);
   const [lang, setLang] = useState<ProLang>(() => {
     try {
       return localStorage.getItem('hanout_pro_suite_lang') === 'ar' ? 'ar' : 'fr';
@@ -324,6 +360,11 @@ export const ProSuiteApp: React.FC = () => {
 
   const allowed = canAccessTab(activeMember.role, activeTab);
 
+  // Suite Pro is strictly for Hanout merchant accounts — never visible in Client, Admin, or Login screens.
+  if (appRole !== 'Hanout') {
+    return null;
+  }
+
   return (
     <div dir={isAr ? 'rtl' : 'ltr'} className="font-sans">
       {/* Subtle Offline Banner when offline */}
@@ -333,21 +374,35 @@ export const ProSuiteApp: React.FC = () => {
         </div>
       )}
 
-      {/* Sleek floating launcher button */}
+      {/* Sleek floating launcher buttons (Hanout only) */}
       {!open && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="fixed bottom-20 right-4 z-[9985] inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[#14532F]/20 bg-[#1F7143] px-4 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.02] hover:bg-[#14532F] active:scale-[0.98]"
-        >
-          <Layers className="h-4 w-4 shrink-0" />
-          <span>{t.openLauncher}</span>
-          {pendingCount > 0 && (
-            <span className="rounded-full bg-[#F2AB2E] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#141A16]">
-              {pendingCount}
-            </span>
-          )}
-        </button>
+        <div className="fixed bottom-20 right-4 z-[9985] flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('printer');
+              setOpen(true);
+            }}
+            title={isAr ? 'الطابعة الحرارية' : 'Imprimante thermique'}
+            className="inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#1F7143]/30 bg-white px-3.5 text-sm font-semibold text-[#14532F] shadow-lg transition-transform hover:scale-[1.02] hover:bg-[#E8F5EC] active:scale-[0.98]"
+          >
+            <Printer className="h-4 w-4 shrink-0" />
+            <span>{isAr ? 'الطابعة' : 'Imprimante'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[#14532F]/20 bg-[#1F7143] px-4 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.02] hover:bg-[#14532F] active:scale-[0.98]"
+          >
+            <Layers className="h-4 w-4 shrink-0" />
+            <span>{t.openLauncher}</span>
+            {pendingCount > 0 && (
+              <span className="rounded-full bg-[#F2AB2E] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#141A16]">
+                {pendingCount}
+              </span>
+            )}
+          </button>
+        </div>
       )}
 
       {/* Full-screen Suite Pro Maroc Workspace */}
@@ -386,7 +441,17 @@ export const ProSuiteApp: React.FC = () => {
                 );
               })}
             </nav>
-            <div className="border-t border-[#E3DDD5] p-3 text-xs text-[#5C665F]">
+            <div className="border-t border-[#E3DDD5] p-3 text-xs text-[#5C665F] space-y-2">
+              <a
+                href="/HanoutConnecte-Preview-VS-Solution.zip"
+                download="HanoutConnecte-Preview-VS-Solution.zip"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1F7143] px-3 py-2 text-xs font-semibold text-white hover:bg-[#14532F]"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {isAr ? 'تطبيق أندرويد (.zip VS)' : 'Android (.zip Visual Studio)'}
+                </span>
+              </a>
               <button
                 type="button"
                 onClick={() => setActiveTab('team')}

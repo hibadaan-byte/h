@@ -96,14 +96,24 @@ export const OfflineSyncPanel: React.FC<Props> = ({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <a
+            href="/HanoutConnecte-Preview-VS-Solution.zip"
+            download="HanoutConnecte-Preview-VS-Solution.zip"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1F7143] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14532F]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {isAr
+              ? 'تحميل تطبيق أندرويد (.zip Visual Studio)'
+              : 'Télécharger l’application Android (.zip Visual Studio)'}
+          </a>
           {!isInstalled && isInstallable && (
             <button
               type="button"
               onClick={() => void install()}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1F7143] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14532F]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E3DDD5] bg-white px-3 py-2 text-xs font-semibold text-[#141A16] hover:bg-[#F6F7F6]"
             >
-              <Smartphone className="h-3.5 w-3.5" />
-              {isAr ? 'تثبيت التطبيق' : 'Installer l’app'}
+              <Smartphone className="h-3.5 w-3.5 text-[#1F7143]" />
+              {isAr ? 'تثبيت التطبيق' : 'Installer PWA'}
             </button>
           )}
           {!isInstalled && !isInstallable && isIOS && (

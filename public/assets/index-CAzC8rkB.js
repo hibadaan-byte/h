@@ -52758,7 +52758,7 @@ function useCloudData() {
 				patch({ hanoutLikes: likesMap });
 			}, safeError("hanoutLikes")));
 		} else if (role === "Client") {
-			unsubs.push(onSnapshot(query(collection(db, "hanouts"), where("approvalStatus", "==", "approved"), limit(100)), (snap) => {
+			unsubs.push(onSnapshot(query(collection(db, "hanouts"), where("approvalStatus", "==", "approved"), where("suspended", "==", false), limit(100)), (snap) => {
 				const hanouts = snap.docs.map((d) => d.data());
 				const suspendedHanoutIds = hanouts.filter((h) => h.suspended).map((h) => h.id);
 				patch({
@@ -53914,7 +53914,25 @@ function AdminDashboardView({ lang, activeTab, onTabChange, accounts, hanouts, o
 	const clientCount = import_react.useMemo(() => accounts.filter((a) => a.role === "Client").length, [accounts]);
 	const activePromosCount = import_react.useMemo(() => supplierPromos.filter((p) => p.actif !== false).length, [supplierPromos]);
 	const activeShopsCount = import_react.useMemo(() => hanouts.filter((h) => !suspendedHanoutIds.includes(h.id)).length, [hanouts, suspendedHanoutIds]);
-	const pendingHanoutAccounts = import_react.useMemo(() => accounts.filter((a) => a.role === "Hanout" && a.approvalStatus === "pending"), [accounts]);
+	const pendingHanoutAccounts = import_react.useMemo(() => {
+		const fromAccounts = accounts.filter((a) => a.role === "Hanout" && a.approvalStatus === "pending");
+		const seen = new Set(fromAccounts.map((a) => a.id));
+		const fromShops = hanouts.filter((h) => h.approvalStatus === "pending" && !seen.has(h.id)).map((h) => ({
+			id: h.id,
+			role: "Hanout",
+			nom: h.ownerName || h.nom || "Hanout",
+			nomBoutique: h.nom,
+			telephone: h.telephone || "",
+			email: h.email || "",
+			ville: h.ville || "Marrakech",
+			quartier: h.quartier || "",
+			salt: "",
+			passwordHash: "",
+			approvalStatus: "pending",
+			createdAt: h.createdAt || (/* @__PURE__ */ new Date()).toISOString()
+		}));
+		return [...fromAccounts, ...fromShops];
+	}, [accounts, hanouts]);
 	const rejectedHanoutAccounts = import_react.useMemo(() => accounts.filter((a) => a.role === "Hanout" && a.approvalStatus === "rejected"), [accounts]);
 	const newFeedbackCount = import_react.useMemo(() => feedbacks.filter((f) => f.statut === "nouveau").length, [feedbacks]);
 	const filteredFeedbacks = import_react.useMemo(() => feedbacks.filter((f) => fbFilter === "ALL" || f.statut === fbFilter).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()), [feedbacks, fbFilter]);
@@ -58849,7 +58867,7 @@ function ClientMarketplaceView({ lang, client, clientAccount, hanouts, products,
 							})
 						]
 					}),
-					promotedSupplierAds.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+					/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 						className: "space-y-3",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 							className: "flex items-center justify-between gap-2",
@@ -58872,7 +58890,10 @@ function ClientMarketplaceView({ lang, client, clientAccount, hanouts, products,
 							})]
 						}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "flex gap-4 overflow-x-auto pb-2 snap-x",
-							children: promotedSupplierAds.map((promo) => /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
+							children: promotedSupplierAds.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+								className: "w-full rounded-xl border border-dashed border-[#D7DDD8] bg-white px-4 py-5 text-sm text-[#5A655D]",
+								children: tr(lang, "Aucune nouveauté fournisseur publiée pour le moment. Les offres officielles apparaîtront ici dès leur publication.", "لا توجد عروض جديدة للموردين حالياً. ستظهر العروض الرسمية هنا فور نشرها من الإدارة.")
+							}) : promotedSupplierAds.map((promo) => /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
 								className: "shrink-0 snap-start w-[300px] sm:w-[370px] bg-white border border-[#E4E7E4] hover:border-[#146C43]/50 rounded-2xl overflow-hidden flex flex-col shadow-xs transition-colors",
 								children: [promo.image && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "h-40 sm:h-44 w-full bg-[#FAFBF9] border-b border-[#F0F2F0] relative overflow-hidden",
@@ -59037,7 +59058,7 @@ function ClientMarketplaceView({ lang, client, clientAccount, hanouts, products,
 								]
 							}),
 							/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
-								className: "flex gap-3 overflow-x-auto pb-1",
+								className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3",
 								children: [
 									/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 										type: "button",
@@ -59079,7 +59100,7 @@ function ClientMarketplaceView({ lang, client, clientAccount, hanouts, products,
 											onKeyDown: (e) => {
 												if (e.key === "Enter" || e.key === " ") setSelectedHanoutId(h.id);
 											},
-											className: `shrink-0 min-w-[270px] px-3.5 py-3 rounded-xl border text-start transition-colors cursor-pointer flex flex-col justify-between gap-2.5 ${active ? "bg-[#EAF4EE] border-[#146C43]" : "bg-[#FAFBF9] border-[#E4E7E4] hover:border-[#146C43]/40"}`,
+											className: `w-full min-w-0 px-3.5 py-3 rounded-xl border text-start transition-colors cursor-pointer flex flex-col justify-between gap-2.5 ${active ? "bg-[#EAF4EE] border-[#146C43]" : "bg-[#FAFBF9] border-[#E4E7E4] hover:border-[#146C43]/40"}`,
 											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 												className: "flex items-center justify-between gap-2",
 												children: [/* @__PURE__ */ import_jsx_runtime.jsx("span", {
@@ -60966,7 +60987,7 @@ function MerchantDashboard({ lang, hanout, hanoutRank, hanoutStats, products, in
 					})]
 				})]
 			}),
-			supplierPromos.length > 0 && /* @__PURE__ */ import_jsx_runtime.jsxs("section", {
+			/* @__PURE__ */ import_jsx_runtime.jsxs("section", {
 				className: "bg-white border border-[#E4E7E4] rounded-xl p-4 sm:p-5 space-y-3.5",
 				children: [/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "flex items-center justify-between gap-2.5 pb-2.5 border-b border-[#F0F2F0]",
@@ -60988,7 +61009,10 @@ function MerchantDashboard({ lang, hanout, hanoutRank, hanoutStats, products, in
 					})]
 				}), /* @__PURE__ */ import_jsx_runtime.jsx("div", {
 					className: "flex gap-3.5 overflow-x-auto pb-1.5 snap-x",
-					children: supplierPromos.map((promo) => /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
+					children: supplierPromos.length === 0 ? /* @__PURE__ */ import_jsx_runtime.jsx("div", {
+						className: "w-full rounded-xl border border-dashed border-[#D7DDD8] bg-[#FAFBF9] px-4 py-5 text-sm text-[#5A655D]",
+						children: tr(lang, "Aucune nouveauté fournisseur publiée pour le moment. Utilisez aussi Suite Pro -> Fournisseurs B2B pour comparer les prix de gros et commander.", "لا توجد عروض موردين منشورة حالياً. يمكنك أيضاً فتح جناح برو ← الموردون B2B لمقارنة أثمنة الجملة.")
+					}) : supplierPromos.map((promo) => /* @__PURE__ */ import_jsx_runtime.jsxs("article", {
 						className: "shrink-0 w-[265px] sm:w-[295px] snap-start flex flex-col rounded-xl border border-[#E4E7E4] bg-[#FAFBF9] overflow-hidden",
 						children: [/* @__PURE__ */ import_jsx_runtime.jsx("div", {
 							className: "w-full h-32 sm:h-36 bg-[#EAECE9] shrink-0",
@@ -96011,19 +96035,38 @@ function App() {
 	const currentUser = import_react.useMemo(() => {
 		if (!isCloudMode || !cloud.cloudAccount) return null;
 		if (cloud.cloudAccount.role === "Admin") return cloud.cloudAccount;
+		const liveShop = (cloud.cloudState?.hanouts ?? cloud.publicCatalog?.hanouts ?? []).find((h) => h.id === cloud.cloudAccount.id);
+		const resolveHanoutApproval = (fallbackStatus) => {
+			if (liveShop?.approvalStatus === "approved" || liveShop?.approvalStatus === "rejected") return liveShop.approvalStatus;
+			if (cloud.cloudAccount.role === "Hanout" && (cloud.cloudAccount.approvalStatus === "approved" || cloud.cloudAccount.approvalStatus === "rejected")) return cloud.cloudAccount.approvalStatus;
+			return fallbackStatus || cloud.cloudAccount.approvalStatus || "pending";
+		};
 		try {
 			const activeRole = localStorage.getItem("hanout_active_role_" + cloud.cloudAccount.id);
 			if (activeRole === "Hanout" || activeRole === "Client") {
-				const extraRaw = localStorage.getItem("hanout_extra_profile_" + cloud.cloudAccount.id + "_" + activeRole);
+				const extraKey = "hanout_extra_profile_" + cloud.cloudAccount.id + "_" + activeRole;
+				const extraRaw = localStorage.getItem(extraKey);
 				if (extraRaw) {
 					const extra = JSON.parse(extraRaw);
-					return { ...cloud.cloudAccount, ...extra, id: cloud.cloudAccount.id, role: activeRole };
+					const finalApproval = activeRole === "Client" ? "approved" : resolveHanoutApproval(extra.approvalStatus);
+					if (activeRole === "Hanout" && finalApproval !== extra.approvalStatus) {
+						try { localStorage.setItem(extraKey, JSON.stringify({ ...extra, approvalStatus: finalApproval })); } catch {}
+					}
+					return { ...cloud.cloudAccount, ...extra, id: cloud.cloudAccount.id, role: activeRole, approvalStatus: finalApproval };
 				}
-				return { ...cloud.cloudAccount, role: activeRole, approvalStatus: activeRole === "Client" ? "approved" : cloud.cloudAccount.approvalStatus };
+				return { ...cloud.cloudAccount, role: activeRole, approvalStatus: activeRole === "Client" ? "approved" : resolveHanoutApproval(cloud.cloudAccount.approvalStatus) };
 			}
 		} catch {}
+		if (cloud.cloudAccount.role === "Hanout") {
+			return { ...cloud.cloudAccount, approvalStatus: resolveHanoutApproval(cloud.cloudAccount.approvalStatus) };
+		}
 		return cloud.cloudAccount;
-	}, [isCloudMode, cloud.cloudAccount]);
+	}, [isCloudMode, cloud.cloudAccount, cloud.cloudState?.hanouts, cloud.publicCatalog?.hanouts]);
+	import_react.useEffect(() => {
+		const r = currentUser ? currentUser.role : null;
+		window.__hanoutActiveRole = r;
+		window.dispatchEvent(new CustomEvent("hanout-role-change", { detail: r }));
+	}, [currentUser?.role]);
 	const state = import_react.useMemo(() => {
 		if (!isCloudMode) return localState;
 		const uid = currentUser?.id ?? "";
@@ -96085,10 +96128,11 @@ function App() {
 		await saveUserProfileToCloud(account);
 		if (account.role === "Hanout") {
 			const coords = getCityCoords(account.ville);
+			const shopName = account.nomBoutique || account.nom;
 			await saveHanoutToCloud({
 				id: account.id,
 				ownerUid: account.id,
-				nom: account.nomBoutique || account.nom,
+				nom: shopName,
 				ownerName: account.nom,
 				ville: account.ville,
 				quartier: account.quartier,
@@ -96100,6 +96144,15 @@ function App() {
 				lat: coords.lat,
 				lng: coords.lng
 			}, account.id);
+			createAdminNotificationInCloud({
+				id: `anot-req-${Date.now()}`,
+				titre: tr(lang, `Nouvelle demande Hanout : ${shopName}`, `طلب تفعيل حانوت جديد: ${shopName}`),
+				message: tr(lang, `${account.nom} (${account.ville} · ${account.telephone}) attend votre validation.`, `${account.nom} (${account.ville} · ${account.telephone}) في انتظار موافقتك.`),
+				cible: "Admin",
+				recipientUserId: "",
+				lien: "approvals",
+				createdAt: (/* @__PURE__ */ new Date()).toISOString()
+			}).catch(() => {});
 		}
 		cloud.setCloudAccount(account);
 		cloud.setNeedsOnboarding(false);
@@ -96163,12 +96216,14 @@ function App() {
 			const existingProfile = await fetchUserProfile(cred.user.uid).catch(() => null);
 			if (!existingProfile) await saveUserProfileToCloud(account).catch(() => {});
 		}
+		let hanoutSaveFailed = false;
 		if (payload.role === "Hanout") {
 			const coords = getCityCoords(payload.ville);
+			const shopName = account.nomBoutique || account.nom;
 			await saveHanoutToCloud({
 				id: account.id,
 				ownerUid: account.id,
-				nom: account.nomBoutique || account.nom,
+				nom: shopName,
 				ownerName: account.nom,
 				ville: account.ville,
 				quartier: account.quartier,
@@ -96179,7 +96234,21 @@ function App() {
 				distanceMeters: 250,
 				lat: coords.lat,
 				lng: coords.lng
-			}, account.id).catch(() => {});
+			}, account.id).catch((e) => {
+				hanoutSaveFailed = true;
+				console.warn("saveHanoutToCloud failed:", e);
+			});
+			if (!hanoutSaveFailed) {
+				createAdminNotificationInCloud({
+					id: `anot-req-${Date.now()}`,
+					titre: tr(lang, `Nouvelle demande Hanout : ${shopName}`, `طلب تفعيل حانوت جديد: ${shopName}`),
+					message: tr(lang, `${account.nom} (${account.ville} · ${account.telephone}) attend votre validation.`, `${account.nom} (${account.ville} · ${account.telephone}) في انتظار موافقتك.`),
+					cible: "Admin",
+					recipientUserId: "",
+					lien: "approvals",
+					createdAt: (/* @__PURE__ */ new Date()).toISOString()
+				}).catch(() => {});
+			}
 		}
 		cloud.applyRegisteredProfile(cred.user, account);
 		setMerchantTab("dashboard");
@@ -96187,7 +96256,7 @@ function App() {
 		setAdminTab("overview");
 		setAuthView(null);
 		setAuthGate({ open: false });
-		notify(payload.role === "Hanout" ? tr(lang, linkedExisting ? "Espace Hanout ajouté au même compte !" : "Compte créé ! Votre hanout attend la validation de l’administrateur.", linkedExisting ? "تمت إضافة حساب الحانوت إلى نفس البريد الإلكتروني!" : "تم إنشاء الحساب! حانوتك في انتظار موافقة الإدارة.") : tr(lang, linkedExisting ? `Espace Client ajouté ! Bienvenue, ${payload.nom}.` : `Bienvenue, ${payload.nom} !`, linkedExisting ? `تمت إضافة حساب الزبون! مرحبا بك، ${payload.nom}.` : `مرحبا بك، ${payload.nom}!`));
+		notify(payload.role === "Hanout" ? (hanoutSaveFailed ? tr(lang, "Compte créé, mais la demande n’a pas pu être envoyée à l’admin. Réessayez.", "تم إنشاء الحساب لكن تعذر إرسال طلب التفعيل للإدارة.") : tr(lang, linkedExisting ? "Demande Hanout envoyée à l’administrateur !" : "Compte créé ! Votre hanout attend la validation de l’administrateur.", linkedExisting ? "تم إرسال طلب تفعيل الحانوت إلى الإدارة!" : "تم إنشاء الحساب! حانوتك في انتظار موافقة الإدارة.")) : tr(lang, linkedExisting ? `Espace Client ajouté ! Bienvenue, ${payload.nom}.` : `Bienvenue, ${payload.nom} !`, linkedExisting ? `تمت إضافة حساب الزبون! مرحبا بك، ${payload.nom}.` : `مرحبا بك، ${payload.nom}!`));
 	};
 	const handleResetPassword = async (email) => {
 		await sendPasswordResetEmail(auth, email);
@@ -96670,6 +96739,38 @@ function App() {
 						className: "text-sm text-[#5A655D]",
 						children: isRejected ? tr(lang, `Votre demande pour "${currentUser.nomBoutique || currentUser.nom}" a été refusée.`, `تم رفض طلب تفعيل متجر "${currentUser.nomBoutique || currentUser.nom}".`) : tr(lang, `Votre inscription "${currentUser.nomBoutique || currentUser.nom}" a bien été enregistrée en ligne. Dès validation par l’administrateur, votre espace s’ouvrira automatiquement.`, `تم تسجيل متجر "${currentUser.nomBoutique || currentUser.nom}". فور موافقة الإدارة سيتم فتح حسابك تلقائيا.`)
 					}),
+					!isRejected && /* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: async () => {
+							try {
+								const snap = await getDoc(Ye(db, "hanouts", currentUser.id));
+								if (snap.exists() && snap.data().approvalStatus === "approved") {
+									const extraKey = "hanout_extra_profile_" + currentUser.id + "_Hanout";
+									try { localStorage.setItem(extraKey, JSON.stringify({ ...currentUser, approvalStatus: "approved" })); } catch {}
+									if (cloud.cloudAccount) cloud.setCloudAccount({ ...cloud.cloudAccount, approvalStatus: "approved" });
+									notify(tr(lang, "Votre hanout est actif ! Bienvenue.", "حانوتك مفعل الآن! مرحبا بك."));
+									return;
+								}
+								if (cloud.firebaseUser) await cloud.hydrateUser(cloud.firebaseUser);
+								notify(snap.exists() ? tr(lang, "Toujours en attente de validation Admin.", "لا يزال في انتظار موافقة الإدارة.") : tr(lang, "Demande introuvable côté serveur. Recréez votre boutique.", "لم يتم العثور على الطلب في الخادم."));
+							} catch {
+								if (cloud.firebaseUser) await cloud.hydrateUser(cloud.firebaseUser);
+								notify(tr(lang, "Impossible de vérifier le statut pour le moment.", "تعذر التحقق من الحالة حاليا."));
+							}
+						},
+						className: "w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#146C43] hover:bg-[#0F5233] text-white text-sm font-medium cursor-pointer",
+						children: tr(lang, "Vérifier le statut", "التحقق من التفعيل")
+					}),
+					/* @__PURE__ */ import_jsx_runtime.jsx("button", {
+						type: "button",
+						onClick: () => {
+							try { localStorage.setItem("hanout_active_role_" + currentUser.id, "Client"); } catch {}
+							if (cloud.cloudAccount) cloud.setCloudAccount({ ...cloud.cloudAccount });
+							setClientTab("shop");
+						},
+						className: "w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg border border-[#E4E7E4] bg-[#FAFBF9] hover:bg-[#EEF2EF] text-[#141A16] text-sm font-medium cursor-pointer",
+						children: tr(lang, "Ouvrir l’espace Client", "فتح فضاء الزبون")
+					}),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						onClick: handleLogout,
@@ -96780,7 +96881,9 @@ function App() {
 			}));
 		};
 		const handleApproveHanout = (accountId) => {
-			const target = accounts.find((a) => a.id === accountId && a.role === "Hanout");
+			const fromAcc = accounts.find((a) => a.id === accountId && a.role === "Hanout");
+			const fromShop = state.hanouts.find((h) => h.id === accountId);
+			const target = fromAcc || (fromShop ? { id: fromShop.id, nom: fromShop.ownerName || fromShop.nom, nomBoutique: fromShop.nom, ville: fromShop.ville || "Marrakech", quartier: fromShop.quartier || "", telephone: fromShop.telephone || "" } : null);
 			if (!target) return;
 			const coords = getCityCoords(target.ville);
 			const shop = {
@@ -96808,13 +96911,13 @@ function App() {
 				createdAt: (/* @__PURE__ */ new Date()).toISOString()
 			};
 			Promise.all([
-				updateUserApprovalInCloud(accountId, "approved"),
+				updateUserApprovalInCloud(accountId, "approved").catch(() => {}),
 				saveHanoutToCloud(shop, target.id),
-				createAdminNotificationInCloud(welcomeNotif)
-			]).catch(() => notify(tr(lang, "Erreur lors de la validation.", "خطأ أثناء التفعيل.")));
+				createAdminNotificationInCloud(welcomeNotif).catch(() => {})
+			]).then(() => notify(tr(lang, "Hanout validé et activé !", "تم تفعيل الحانوت بنجاح!"))).catch(() => notify(tr(lang, "Erreur lors de la validation.", "خطأ أثناء التفعيل.")));
 		};
 		const handleRejectHanout = (accountId) => {
-			Promise.all([updateUserApprovalInCloud(accountId, "rejected"), updateHanoutInCloud(accountId, { approvalStatus: "rejected" })]).catch(() => notify(tr(lang, "Erreur lors du refus.", "خطأ أثناء الرفض.")));
+			Promise.all([updateUserApprovalInCloud(accountId, "rejected").catch(() => {}), updateHanoutInCloud(accountId, { approvalStatus: "rejected" })]).then(() => notify(tr(lang, "Demande refusée.", "تم رفض الطلب."))).catch(() => notify(tr(lang, "Erreur lors du refus.", "خطأ أثناء الرفض.")));
 		};
 		const handleUpdateFeedback = (id, status, reply) => {
 			const target = state.feedbacks.find((f) => f.id === id);
@@ -96852,7 +96955,9 @@ function App() {
 				feedbacks: prev.feedbacks.filter((f) => f.id !== id)
 			}));
 		};
-		const pendingHanoutCount = accounts.filter((a) => a.role === "Hanout" && a.approvalStatus === "pending").length;
+		const pendingIds = new Set(accounts.filter((a) => a.role === "Hanout" && a.approvalStatus === "pending").map((a) => a.id));
+		state.hanouts.filter((h) => h.approvalStatus === "pending").forEach((h) => pendingIds.add(h.id));
+		const pendingHanoutCount = pendingIds.size;
 		const newFeedbackCount = state.feedbacks.filter((f) => f.statut === "nouveau").length;
 		const adminNav = [
 			{
@@ -97214,8 +97319,9 @@ function App() {
 			return true;
 		}).length;
 		const clientNotifTotal = clientUnreadMessages + clientActiveOrders + unreadAdminNotifications.length;
-		const pendingHanoutIds = new Set(accounts.filter((a) => a.role === "Hanout" && a.approvalStatus === "pending").map((a) => a.id));
-		const rejectedHanoutIds = new Set(accounts.filter((a) => a.role === "Hanout" && a.approvalStatus === "rejected").map((a) => a.id));
+		const approvedHanoutIds = new Set(state.hanouts.filter((h) => h.approvalStatus === "approved").map((h) => h.id));
+		const pendingHanoutIds = new Set(accounts.filter((a) => a.role === "Hanout" && a.approvalStatus === "pending" && !approvedHanoutIds.has(a.id)).map((a) => a.id));
+		const rejectedHanoutIds = new Set(accounts.filter((a) => a.role === "Hanout" && a.approvalStatus === "rejected" && !approvedHanoutIds.has(a.id)).map((a) => a.id));
 		const visibleClientHanouts = state.hanouts.filter((h) => !state.suspendedHanoutIds.includes(h.id) && !pendingHanoutIds.has(h.id) && !rejectedHanoutIds.has(h.id));
 		const openClientNotifLink = (lien) => {
 			if (lien === "orders") setClientTab("orders");
