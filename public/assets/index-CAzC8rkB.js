@@ -53642,6 +53642,7 @@ function passwordErrorMessage(checks, lang) {
 	return "";
 }
 function formatFirebaseAuthError(err, lang) {
+	if (err instanceof Error && err.message === "DUAL_HANOUT_RULE_BLOCKED") return lang === "ar" ? "هذا البريد مرتبط بحساب زبون، وقواعد Firebase تمنع إنشاء حانوت منه. استخدم بريداً إلكترونياً آخر لإنشاء الحانوت وإرساله للإدارة." : "Cet e-mail est déjà lié à un compte Client : les règles Firebase bloquent la création d’un Hanout depuis ce compte. Utilisez un autre e-mail pour que la demande apparaisse chez l’Admin.";
 	const code = err && typeof err === "object" && "code" in err ? String(err.code ?? "") : "";
 	switch (code) {
 		case "auth/operation-not-allowed": return lang === "ar" ? "تسجيل الدخول بالبريد الإلكتروني وكلمة المرور غير مفعّل بعد في Firebase Console (Authentication → Sign-in method → Email/Password)." : "La connexion E-mail / Mot de passe n’est pas encore activée dans Firebase Console (Authentication → Sign-in method → Email/Password).";
@@ -55671,11 +55672,15 @@ function AdminLoginScreen({ lang, onBack, onAdminEmailSignIn, onAdminGoogleSignI
 					]
 				}) : /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 					className: "space-y-4",
-					children: [!isEmbeddedAndroid && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+					children: [/* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
 						type: "button",
 						disabled: googleLoading || submitting,
 						onClick: async () => {
 							setError(null);
+							if (isEmbeddedAndroid) {
+								setError(tr(lang, "Dans l’application Android intégrée, utilisez la connexion E-mail / Mot de passe ou ouvrez le site dans Chrome pour Google.", "في تطبيق أندرويد المدمج، استخدم البريد الإلكتروني وكلمة المرور أو افتح الموقع في Chrome."));
+								return;
+							}
 							try {
 								await onAdminGoogleSignIn();
 							} catch (err) {
@@ -55870,23 +55875,28 @@ function AuthGateModal({ lang, open, actionLabel, onClose, onGoLogin, onGoRegist
 // src/utils/download.ts
 async function downloadValidatedZip(url, filename, onError) {
 	try {
-		const res = await fetch(url, { cache: "no-store" });
+		const res = await fetch(url, { credentials: "same-origin", cache: "no-store" });
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
 		const buf = await res.arrayBuffer();
 		const bytes = new Uint8Array(buf);
-		if (!(bytes.length >= 4 && bytes[0] === 80 && bytes[1] === 75 && (bytes[2] === 3 || bytes[2] === 5) && (bytes[3] === 4 || bytes[3] === 6))) throw new Error("Invalid ZIP payload");
+		const isValidZip = bytes.length >= 100000 && bytes[0] === 80 && bytes[1] === 75 && bytes[2] === 3 && bytes[3] === 4;
+		if (!isValidZip) throw new Error(`INVALID_ZIP_${bytes.length}`);
 		const blob = new Blob([buf], { type: "application/zip" });
 		const objectUrl = URL.createObjectURL(blob);
 		const link = document.createElement("a");
 		link.href = objectUrl;
 		link.download = filename;
+		link.rel = "noopener";
 		document.body.appendChild(link);
 		link.click();
 		link.remove();
-		window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+		window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+		const mb = (bytes.length / (1024 * 1024)).toFixed(1).replace(".", ",");
+		onError?.(`Archive valide téléchargée (${mb} Mo) : ${filename}`);
 		return true;
-	} catch {
-		onError?.("Téléchargement bloqué ou incomplet. Ouvrez l’app dans un nouvel onglet (Shared App URL) puis réessayez.");
+	} catch (err) {
+		const msg = err instanceof Error ? err.message : "";
+		onError?.(`Impossible de récupérer l’archive valide (${msg || "réseau"}). Rechargez la page (Ctrl+Shift+R) puis cliquez à nouveau depuis l’application.`);
 		return false;
 	}
 }
@@ -56201,7 +56211,7 @@ function AuthScreen({ lang, onToggleLang, onEmailSignIn, onEmailRegister, onRese
 										]
 									})]
 								}),
-								onGoogleSignIn && !isEmbeddedAndroid && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+								onGoogleSignIn && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "space-y-3",
 									children: [
 										signedInEmail && !profileLoading && onRetryCloudProfile && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
@@ -56229,6 +56239,10 @@ function AuthScreen({ lang, onToggleLang, onEmailSignIn, onEmailRegister, onRese
 											disabled: googleLoading || profileLoading,
 											onClick: async () => {
 												setError(null);
+												if (isEmbeddedAndroid) {
+													setError(tr(lang, "Dans l’application Android intégrée, utilisez la connexion E-mail / Mot de passe ou ouvrez le site dans Chrome pour Google.", "في تطبيق أندرويد المدمج، استخدم البريد الإلكتروني وكلمة المرور أو افتح الموقع في Chrome."));
+													return;
+												}
 												try {
 													await onGoogleSignIn(loginRole);
 												} catch (err) {
@@ -56362,6 +56376,48 @@ function AuthScreen({ lang, onToggleLang, onEmailSignIn, onEmailRegister, onRese
 											children: tr(lang, "Mol Hanout", "مول الحانوت")
 										})]
 									})]
+								}),
+								onGoogleSignIn && /* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+									className: "space-y-3",
+									children: [
+										/* @__PURE__ */ import_jsx_runtime.jsxs("button", {
+											type: "button",
+											disabled: googleLoading || profileLoading,
+											onClick: async () => {
+												setError(null);
+												if (isEmbeddedAndroid) {
+													setError(tr(lang, "Dans l’application Android intégrée, utilisez la connexion E-mail / Mot de passe ou ouvrez le site dans Chrome pour Google.", "في تطبيق أندرويد المدمج، استخدم البريد الإلكتروني وكلمة المرور أو افتح الموقع في Chrome."));
+													return;
+												}
+												try {
+													await onGoogleSignIn(role);
+												} catch (err) {
+													setError(formatFirebaseAuthError(err, lang));
+												}
+											},
+											className: "w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl bg-white hover:bg-[#FAFBF9] border border-[#CFD5CF] text-[#141A16] text-sm font-semibold shadow-xs disabled:opacity-60 cursor-pointer",
+											children: [/* @__PURE__ */ import_jsx_runtime.jsxs("svg", {
+							width: "18",
+							height: "18",
+							viewBox: "0 0 24 24",
+							"aria-hidden": "true",
+							children: [
+								/* @__PURE__ */ import_jsx_runtime.jsx("path", { fill: "#4285F4", d: "M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" }),
+								/* @__PURE__ */ import_jsx_runtime.jsx("path", { fill: "#34A853", d: "M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" }),
+								/* @__PURE__ */ import_jsx_runtime.jsx("path", { fill: "#FBBC05", d: "M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" }),
+								/* @__PURE__ */ import_jsx_runtime.jsx("path", { fill: "#EA4335", d: "M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" })
+							]
+						}), googleLoading || profileLoading ? tr(lang, "Connexion en cours…", "جاري الاتصال…") : tr(lang, "Continuer avec Google", "المتابعة عبر جوجل")]
+										}),
+										/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
+											className: "flex items-center gap-3 text-[11px] text-[#5A655D]",
+											children: [
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-px flex-1 bg-[#E4E7E4]" }),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", { children: tr(lang, "ou par e-mail", "أو بالبريد الإلكتروني") }),
+												/* @__PURE__ */ import_jsx_runtime.jsx("span", { className: "h-px flex-1 bg-[#E4E7E4]" })
+											]
+										})
+									]
 								}),
 								/* @__PURE__ */ import_jsx_runtime.jsxs("div", {
 									className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
@@ -96036,29 +96092,29 @@ function App() {
 		if (!isCloudMode || !cloud.cloudAccount) return null;
 		if (cloud.cloudAccount.role === "Admin") return cloud.cloudAccount;
 		const liveShop = (cloud.cloudState?.hanouts ?? cloud.publicCatalog?.hanouts ?? []).find((h) => h.id === cloud.cloudAccount.id);
-		const resolveHanoutApproval = (fallbackStatus) => {
-			if (liveShop?.approvalStatus === "approved" || liveShop?.approvalStatus === "rejected") return liveShop.approvalStatus;
-			if (cloud.cloudAccount.role === "Hanout" && (cloud.cloudAccount.approvalStatus === "approved" || cloud.cloudAccount.approvalStatus === "rejected")) return cloud.cloudAccount.approvalStatus;
-			return fallbackStatus || cloud.cloudAccount.approvalStatus || "pending";
+		const resolveHanoutApproval = () => {
+			if (liveShop?.approvalStatus === "approved" || liveShop?.approvalStatus === "rejected" || liveShop?.approvalStatus === "pending") return liveShop.approvalStatus;
+			if (cloud.cloudAccount.role === "Hanout" && (cloud.cloudAccount.approvalStatus === "approved" || cloud.cloudAccount.approvalStatus === "rejected" || cloud.cloudAccount.approvalStatus === "pending")) return cloud.cloudAccount.approvalStatus;
+			return "pending";
 		};
 		try {
 			const activeRole = localStorage.getItem("hanout_active_role_" + cloud.cloudAccount.id);
 			if (activeRole === "Hanout" || activeRole === "Client") {
 				const extraKey = "hanout_extra_profile_" + cloud.cloudAccount.id + "_" + activeRole;
 				const extraRaw = localStorage.getItem(extraKey);
+				const finalApproval = activeRole === "Client" ? "approved" : resolveHanoutApproval();
 				if (extraRaw) {
 					const extra = JSON.parse(extraRaw);
-					const finalApproval = activeRole === "Client" ? "approved" : resolveHanoutApproval(extra.approvalStatus);
 					if (activeRole === "Hanout" && finalApproval !== extra.approvalStatus) {
 						try { localStorage.setItem(extraKey, JSON.stringify({ ...extra, approvalStatus: finalApproval })); } catch {}
 					}
 					return { ...cloud.cloudAccount, ...extra, id: cloud.cloudAccount.id, role: activeRole, approvalStatus: finalApproval };
 				}
-				return { ...cloud.cloudAccount, role: activeRole, approvalStatus: activeRole === "Client" ? "approved" : resolveHanoutApproval(cloud.cloudAccount.approvalStatus) };
+				return { ...cloud.cloudAccount, role: activeRole, approvalStatus: finalApproval };
 			}
 		} catch {}
 		if (cloud.cloudAccount.role === "Hanout") {
-			return { ...cloud.cloudAccount, approvalStatus: resolveHanoutApproval(cloud.cloudAccount.approvalStatus) };
+			return { ...cloud.cloudAccount, approvalStatus: resolveHanoutApproval() };
 		}
 		return cloud.cloudAccount;
 	}, [isCloudMode, cloud.cloudAccount, cloud.cloudState?.hanouts, cloud.publicCatalog?.hanouts]);
@@ -96098,7 +96154,14 @@ function App() {
 		}
 		if (!actualRole) return;
 		if (expectedRole === "Hanout" || expectedRole === "Client") {
-			try { localStorage.setItem("hanout_active_role_" + user.uid, expectedRole); } catch {}
+			try {
+				const existingExtra = localStorage.getItem("hanout_extra_profile_" + user.uid + "_Hanout");
+				if (expectedRole === "Hanout" && actualRole === "Client" && !existingExtra) {
+					localStorage.setItem("hanout_active_role_" + user.uid, "Hanout");
+				} else {
+					localStorage.setItem("hanout_active_role_" + user.uid, expectedRole);
+				}
+			} catch {}
 			return;
 		}
 		if (actualRole !== expectedRole) {
@@ -96238,6 +96301,13 @@ function App() {
 				hanoutSaveFailed = true;
 				console.warn("saveHanoutToCloud failed:", e);
 			});
+			if (hanoutSaveFailed && linkedExisting) {
+				try {
+					localStorage.removeItem("hanout_extra_profile_" + cred.user.uid + "_Hanout");
+					localStorage.setItem("hanout_active_role_" + cred.user.uid, "Client");
+				} catch {}
+				throw new Error("DUAL_HANOUT_RULE_BLOCKED");
+			}
 			if (!hanoutSaveFailed) {
 				createAdminNotificationInCloud({
 					id: `anot-req-${Date.now()}`,
@@ -96747,7 +96817,8 @@ function App() {
 								if (snap.exists() && snap.data().approvalStatus === "approved") {
 									const extraKey = "hanout_extra_profile_" + currentUser.id + "_Hanout";
 									try { localStorage.setItem(extraKey, JSON.stringify({ ...currentUser, approvalStatus: "approved" })); } catch {}
-									if (cloud.cloudAccount) cloud.setCloudAccount({ ...cloud.cloudAccount, approvalStatus: "approved" });
+									if (cloud.cloudAccount?.role === "Hanout") cloud.setCloudAccount({ ...cloud.cloudAccount, approvalStatus: "approved" });
+									else if (cloud.firebaseUser) await cloud.hydrateUser(cloud.firebaseUser);
 									notify(tr(lang, "Votre hanout est actif ! Bienvenue.", "حانوتك مفعل الآن! مرحبا بك."));
 									return;
 								}
@@ -97770,15 +97841,22 @@ function App() {
 	}
 	if (!activeHanout) return null;
 	const toggleShopOpen = () => {
+		const nextOpen = !activeHanout.estOuvert;
 		if (isCloudMode) {
-			updateHanoutInCloud(activeHanout.id, { estOuvert: !activeHanout.estOuvert }).catch(() => {});
+			updateHanoutInCloud(activeHanout.id, { estOuvert: nextOpen })
+				.then(() => notify(nextOpen ? tr(lang, "Statut mis à jour : Boutique ouverte.", "تم التحديث: المحل مفتوح الآن.") : tr(lang, "Statut mis à jour : Boutique fermée.", "تم التحديث: المحل مغلق الآن.")))
+				.catch((e) => {
+					console.warn("toggleShopOpen failed:", e);
+					const rawMsg = e instanceof Error ? e.message : "";
+					notify(tr(lang, `Impossible de changer Ouvert/Fermé${rawMsg ? " (" + rawMsg.slice(0, 60) + ")" : ""}. Vérifiez que votre hanout est validé.`, `تعذر تغيير حالة المحل (مفتوح/مغلق).${rawMsg ? " (" + rawMsg.slice(0, 60) + ")" : ""}`));
+				});
 			return;
 		}
 		setState((prev) => ({
 			...prev,
 			hanouts: prev.hanouts.map((h) => h.id === activeHanout.id ? {
 				...h,
-				estOuvert: !h.estOuvert
+				estOuvert: nextOpen
 			} : h)
 		}));
 	};

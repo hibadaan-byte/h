@@ -47,10 +47,31 @@ export function triggerDownload(blob: Blob, filename: string): void {
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+export async function downloadValidatedZipFile(url: string, filename: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+    if (!res.ok) return false;
+    const buf = await res.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const isValidZip =
+      bytes.length >= 100000 &&
+      bytes[0] === 0x50 &&
+      bytes[1] === 0x4b &&
+      bytes[2] === 0x03 &&
+      bytes[3] === 0x04;
+    if (!isValidZip) return false;
+    triggerDownload(new Blob([buf], { type: 'application/zip' }), filename);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

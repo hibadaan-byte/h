@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'hanout-pro-v4';
+const CACHE_VERSION = 'hanout-pro-v9';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -9,7 +9,7 @@ const PRECACHE_URLS = [
   '/icon.svg',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
-  '/assets/index-CAzC8rkB.js?v=5',
+  '/assets/index-CAzC8rkB.js?v=10',
   '/assets/index-FNaCj1Ih.css',
   '/src/assets/images/hanout_storefront_1798663958244.jpg',
   '/src/assets/images/prod_bread_bakery_1798663958602.jpg',
@@ -63,8 +63,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (!isCacheableOrigin(url)) return;
 
-  // Never intercept Vite internal HMR or Firebase endpoints
-  if (url.pathname.startsWith('/@') || url.pathname.startsWith('/__')) return;
+  // Never intercept Vite internal HMR, Firebase endpoints, or binary archive downloads
+  if (
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/__') ||
+    url.pathname.endsWith('.zip') ||
+    url.pathname.endsWith('.apk')
+  ) {
+    return;
+  }
 
   // Fonts & images: cache-first
   if (

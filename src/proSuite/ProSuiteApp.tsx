@@ -39,7 +39,7 @@ import type {
   TicketItem,
 } from './types';
 import { useOfflineSync } from './useOfflineSync';
-import { fmtDh, uid } from './utils';
+import { downloadValidatedZipFile, fmtDh, uid } from './utils';
 
 const TAB_ITEMS: Array<{ key: ProTab; icon: React.ComponentType<{ className?: string }> }> = [
   { key: 'profit', icon: TrendingUp },
@@ -442,16 +442,21 @@ export const ProSuiteApp: React.FC = () => {
               })}
             </nav>
             <div className="border-t border-[#E3DDD5] p-3 text-xs text-[#5C665F] space-y-2">
-              <a
-                href="/HanoutConnecte-Preview-VS-Solution.zip"
-                download="HanoutConnecte-Preview-VS-Solution.zip"
+              <button
+                type="button"
+                onClick={() =>
+                  void downloadValidatedZipFile(
+                    '/HanoutConnecte-Preview-VS-Solution.zip',
+                    'HanoutConnecte-Preview-VS-Solution.zip',
+                  )
+                }
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1F7143] px-3 py-2 text-xs font-semibold text-white hover:bg-[#14532F]"
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">
                   {isAr ? 'تطبيق أندرويد (.zip VS)' : 'Android (.zip Visual Studio)'}
                 </span>
-              </a>
+              </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('team')}

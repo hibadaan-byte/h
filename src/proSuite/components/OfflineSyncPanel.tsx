@@ -4,7 +4,7 @@ import type { ProStrings } from '../i18n';
 import type { OfflineAction, ProLang, ProSuiteState } from '../types';
 import type { SwStatus } from '../useOfflineSync';
 import { usePWAInstall } from '../usePWAInstall';
-import { exportJson } from '../utils';
+import { downloadValidatedZipFile, exportJson } from '../utils';
 import { todayIso } from '../storage';
 
 interface Props {
@@ -96,16 +96,21 @@ export const OfflineSyncPanel: React.FC<Props> = ({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <a
-            href="/HanoutConnecte-Preview-VS-Solution.zip"
-            download="HanoutConnecte-Preview-VS-Solution.zip"
+          <button
+            type="button"
+            onClick={() =>
+              void downloadValidatedZipFile(
+                '/HanoutConnecte-Preview-VS-Solution.zip',
+                'HanoutConnecte-Preview-VS-Solution.zip',
+              )
+            }
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1F7143] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14532F]"
           >
             <Download className="h-3.5 w-3.5" />
             {isAr
               ? 'تحميل تطبيق أندرويد (.zip Visual Studio)'
               : 'Télécharger l’application Android (.zip Visual Studio)'}
-          </a>
+          </button>
           {!isInstalled && isInstallable && (
             <button
               type="button"
