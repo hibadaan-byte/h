@@ -1,0 +1,6 @@
+{
+  "name": "Hanout Connecté Pro",
+  "description": "Plateforme pro de gestion de hanout (caisse, stock, cridi unifié, commandes, marketplace client FR/AR).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
