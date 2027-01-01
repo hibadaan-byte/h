@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'hanout-pro-v9';
+const CACHE_VERSION = 'hanout-pro-v10';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -9,7 +9,7 @@ const PRECACHE_URLS = [
   '/icon.svg',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
-  '/assets/index-CAzC8rkB.js?v=10',
+  '/assets/index-CAzC8rkB.js?v=11',
   '/assets/index-FNaCj1Ih.css',
   '/src/assets/images/hanout_storefront_1798663958244.jpg',
   '/src/assets/images/prod_bread_bakery_1798663958602.jpg',

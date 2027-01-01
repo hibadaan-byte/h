@@ -51904,7 +51904,8 @@ function __PRIVATE_registerFirestore(e, t = true) {
 		const s = e.getProvider("app").getImmediate(), a = new fa(new pt(e.getProvider("auth-internal")), new yt(s, e.getProvider("app-check-internal")), gt(s, n), s);
 		return r = {
 			useFetchStreams: false,
-			experimentalForceLongPolling: true,
+			experimentalAutoDetectLongPolling: true,
+			experimentalLongPollingOptions: { timeoutSeconds: 15 },
 			...r
 		}, a._setSettings(r), a;
 	}, "PUBLIC").setMultipleInstances(true)), registerVersion(Ct, vt, e), registerVersion(Ct, vt, "esm2020");
@@ -51939,9 +51940,17 @@ var googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 async function testConnection() {
 	try {
-		await getDocFromServer(Ye(db, "test", "connection"));
-	} catch (error) {
-		if (error instanceof Error && error.message.includes("the client is offline")) console.warn("Firestore temporarily offline; operating in offline mode until reconnected.");
+		const ctrl = new AbortController();
+		const timer = window.setTimeout(() => ctrl.abort(), 5000);
+		await fetch(`https://firestore.googleapis.com/v1/projects/${firebase_applet_config_default.projectId}/databases/${firebase_applet_config_default.firestoreDatabaseId}/documents:runQuery`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "hanouts" }], where: { compositeFilter: { op: "AND", filters: [{ fieldFilter: { field: { fieldPath: "approvalStatus" }, op: "EQUAL", value: { stringValue: "approved" } } }, { fieldFilter: { field: { fieldPath: "suspended" }, op: "EQUAL", value: { booleanValue: false } } }] } }, limit: 1 } }),
+			signal: ctrl.signal
+		});
+		window.clearTimeout(timer);
+	} catch {
+		// Network momentarily offline; app operates gracefully until reconnected.
 	}
 }
 var OperationType = /* @__PURE__ */ function(OperationType) {
